@@ -40,9 +40,8 @@ const allowedOrigins = [
 
 const isAllowedOrigin = (origin: string) => {
   if (allowedOrigins.includes(origin)) return true;
-  // Allow all Vercel preview deployments for the same project
-  if (process.env.VERCEL_PROJECT_NAME &&
-      origin.includes(process.env.VERCEL_PROJECT_NAME)) return true;
+  // Allow all Vercel preview deployments
+  if (origin.endsWith('.vercel.app')) return true;
   return false;
 };
 
