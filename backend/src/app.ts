@@ -35,12 +35,21 @@ app.set("trust proxy", 1);
 const allowedOrigins = [
   process.env.FRONTEND_URL || "http://localhost:5173",
   "http://localhost:5173",
+  "http://localhost:5174",
 ];
+
+const isAllowedOrigin = (origin: string) => {
+  if (allowedOrigins.includes(origin)) return true;
+  // Allow all Vercel preview deployments for the same project
+  if (process.env.VERCEL_PROJECT_NAME &&
+      origin.includes(process.env.VERCEL_PROJECT_NAME)) return true;
+  return false;
+};
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
       } else {
         callback(new Error(`CORS blocked: ${origin}`));
@@ -58,7 +67,7 @@ app.use(
 
 app.options("*", cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
+    if (!origin || isAllowedOrigin(origin)) callback(null, true);
     else callback(new Error(`CORS blocked: ${origin}`));
   },
   credentials: true,
