@@ -1,7 +1,6 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import dns from "node:dns";
-import bcrypt from "bcryptjs";
 import { Product } from "./models/Product";
 import { Category } from "./models/Category";
 import { User } from "./models/User";
@@ -847,11 +846,10 @@ async function seed() {
   console.log(`✅ Seeded ${insertedProducts.length} products`);
 
   // Seed admin user + reviewer users
-  const hashedPassword = await bcrypt.hash("Admin@123", 10);
   const adminUser = await User.create({
     name: "Impulse Admin",
     email: "admin@impulse.com",
-    password: hashedPassword,
+    password: "Admin@123",
     role: "admin",
     isVerified: true,
   });
@@ -862,7 +860,7 @@ async function seed() {
       User.create({
         name,
         email: `reviewer${i + 1}@impulse.com`,
-        password: hashedPassword,
+        password: "Admin@123",
         role: "customer",
         isVerified: true,
       })

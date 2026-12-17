@@ -29,8 +29,11 @@ export const createOrderSchema = z.object({
     )
     .min(1, 'Order must have at least one item'),
   shippingAddress: z.object({
-    address: z.string().min(1),
+    fullName: z.string().min(1),
+    phoneNumber: z.string().min(1),
+    street: z.string().min(1),
     city: z.string().min(1),
+    state: z.string().min(1),
     postalCode: z.string().min(1),
     country: z.string().min(1),
   }),
