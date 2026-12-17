@@ -3,21 +3,19 @@ import asyncHandler from '../middleware/asyncHandler';
 import { Cart, ICart } from '../models/Cart';
 import { Product } from '../models/Product';
 
-// Helper to calculate cart total
-const calculateCartTotal = async (cartItems: any[]) => {
-  let total = 0;
-  // We need to fetch fresh product prices to ensure accuracy
-  // In a real app, you might optimize this to avoid N+1 queries using .find({ _id: { $in: ids } })
-  for (const item of cartItems) {
-    const product = await Product.findById(item.product);
-    if (product) {
-       // Check if item has a variant price difference (if implemented), otherwise use base price
-       // For this module, we use product.price * quantity
-       total += (product.price * item.quantity);
-    }
-  }
-  return total;
+const toNum = (v: any): number => {
+  if (v?._bsontype === 'Decimal128') return parseFloat(v.toString());
+  if (v?.$numberDecimal) return parseFloat(v.$numberDecimal);
+  return Number(v) || 0;
 };
+
+const normalizeCartItems = (items: any[]) =>
+  items.map(item => ({
+    ...item,
+    product: item.product
+      ? { ...item.product, price: toNum(item.product.price) }
+      : item.product,
+  }));
 
 // @desc    Get user cart
 // @route   GET /api/cart
@@ -41,19 +39,14 @@ const getCart = asyncHandler(async (req: any, res: any) => {
 
   // Calculate dynamic total
   // Since we populated 'product', we can calculate directly
-  const total = cart.items.reduce((acc, item: any) => {
-      return acc + (item.product.price * item.quantity);
-  }, 0);
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log(`[Cart] Retrieved for User ${req.user?._id}. Items: ${cart.items.length}, Total: ${total}`);
-  }
+  const normalized = normalizeCartItems(cart.items as any[]);
+  const total = normalized.reduce((acc, item: any) => acc + (item.product.price * item.quantity), 0);
 
   res.json({
     _id: cart._id,
-    items: cart.items,
+    items: normalized,
     total,
-    count: cart.items.reduce((acc, item) => acc + item.quantity, 0)
+    count: normalized.reduce((acc: number, item: any) => acc + item.quantity, 0)
   });
 });
 
@@ -121,13 +114,10 @@ const addToCart = asyncHandler(async (req: any, res: any) => {
   const updatedCart = await Cart.findById(cart._id).populate('items.product', 'name price image images stock slug')
 ;
   
-  // Recalculate total
-  const total = updatedCart?.items.reduce((acc, item: any) => acc + (item.product.price * item.quantity), 0) || 0;
+  const normalized = normalizeCartItems((updatedCart?.items || []) as any[]);
+  const total = normalized.reduce((acc: number, item: any) => acc + (item.product.price * item.quantity), 0);
 
-  res.json({
-      items: updatedCart?.items,
-      total
-  });
+  res.json({ items: normalized, total });
 });
 
 // @desc    Update item quantity directly
@@ -170,12 +160,9 @@ const updateCartItem = asyncHandler(async (req: any, res: any) => {
         // Return updated cart
         const updatedCart = await Cart.findById(cart._id).populate('items.product', 'name price image images stock slug')
 ;
-        const total = updatedCart?.items.reduce((acc, item: any) => acc + (item.product.price * item.quantity), 0) || 0;
-
-        res.json({
-            items: updatedCart?.items,
-            total
-        });
+        const normalized = normalizeCartItems((updatedCart?.items || []) as any[]);
+        const total = normalized.reduce((acc: number, item: any) => acc + (item.product.price * item.quantity), 0);
+        res.json({ items: normalized, total });
     } else {
         res.status(404);
         throw new Error('Item not found in cart');
@@ -198,12 +185,9 @@ const removeFromCart = asyncHandler(async (req: any, res: any) => {
 
         const updatedCart = await Cart.findById(cart._id).populate('items.product', 'name price image images stock slug')
 ;
-        const total = updatedCart?.items.reduce((acc, item: any) => acc + (item.product.price * item.quantity), 0) || 0;
-
-        res.json({
-            items: updatedCart?.items,
-            total
-        });
+        const normalized = normalizeCartItems((updatedCart?.items || []) as any[]);
+        const total = normalized.reduce((acc: number, item: any) => acc + (item.product.price * item.quantity), 0);
+        res.json({ items: normalized, total });
     } else {
         res.status(404);
         throw new Error('Cart not found');
@@ -258,12 +242,9 @@ const syncCart = asyncHandler(async (req: any, res: any) => {
     
     const updatedCart = await Cart.findById(cart._id).populate('items.product', 'name price image images stock slug')
 ;
-    const total = updatedCart?.items.reduce((acc, item: any) => acc + (item.product.price * item.quantity), 0) || 0;
-
-    res.json({
-        items: updatedCart?.items,
-        total
-    });
+    const normalized = normalizeCartItems((updatedCart?.items || []) as any[]);
+    const total = normalized.reduce((acc: number, item: any) => acc + (item.product.price * item.quantity), 0);
+    res.json({ items: normalized, total });
 });
 
 export { getCart, addToCart, updateCartItem, removeFromCart, syncCart };
