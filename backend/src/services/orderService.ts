@@ -12,6 +12,7 @@ interface CreateOrderParams {
   taxPrice: number;
   shippingPrice: number;
   totalPrice: number;
+  orderItems?: any[]; // optional direct items from frontend
 }
 
 class OrderService {
@@ -24,16 +25,28 @@ class OrderService {
     session.startTransaction();
 
     try {
-      // 1. Fetch Cart
+      // 1. Fetch Cart or use passed items
       const cart = await Cart.findOne({ user: params.userId }).populate('items.product');
-      if (!cart || cart.items.length === 0) {
+
+      // Build source items — prefer DB cart, fall back to passed orderItems
+      let sourceItems: any[] = [];
+      if (cart && cart.items.length > 0) {
+        sourceItems = cart.items;
+      } else if (params.orderItems && params.orderItems.length > 0) {
+        // items passed directly from frontend (each has product._id, quantity, price, name, image)
+        sourceItems = params.orderItems.map((i: any) => ({
+          product: { _id: i.product, name: i.name, images: [i.image], price: i.price },
+          quantity: i.quantity,
+          variant: i.variant
+        }));
+      } else {
         throw new Error('No order items found in cart');
       }
 
       const orderItems = [];
 
-      // 2. Atomic Stock Deduction (Critical Fix)
-      for (const item of cart.items) {
+      // 2. Atomic Stock Deduction
+      for (const item of sourceItems) {
         const product: any = item.product;
 
         if (!product) throw new Error('Product not found');
@@ -79,9 +92,11 @@ class OrderService {
 
       const createdOrder = await order.save({ session });
 
-      // 4. Clear Cart
-      cart.items = [];
-      await cart.save({ session });
+      // 4. Clear Cart (only if we used DB cart)
+      if (cart && cart.items.length > 0) {
+        cart.items = [];
+        await cart.save({ session });
+      }
 
       await session.commitTransaction();
       return createdOrder;

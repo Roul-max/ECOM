@@ -16,33 +16,19 @@ const generateToken = (res: Response, userId: string) => {
     expiresIn: "7d",
   });
 
-  /**
-   * IMPORTANT:
-   * Since frontend (Vercel) and backend (Render) are on different domains,
-   * cookies MUST use:
-   * - secure: true
-   * - sameSite: "none"
-   * - path: "/"
-   */
+  const isProduction = process.env.NODE_ENV === 'production';
 
-  // Access Token Cookie
-  res.cookie("jwt", accessToken, {
+  const cookieOptions = {
     httpOnly: true,
-    secure: true,
-    sameSite: "none",
-    path: "/",
-    maxAge: 15 * 60 * 1000, // 15 minutes
-  });
+    secure: isProduction,
+    sameSite: (isProduction ? 'none' : 'lax') as 'none' | 'lax',
+    path: '/',
+  };
 
-  // Refresh Token Cookie
-  res.cookie("refresh_token", refreshToken, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "none",
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
-  });
+  res.cookie('jwt', accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 });
+  res.cookie('refresh_token', refreshToken, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 });
 
+  // Also return both tokens in body so frontend can use Bearer auth (needed for dev proxy)
   return { accessToken, refreshToken };
 };
 

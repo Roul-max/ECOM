@@ -1,95 +1,54 @@
-import { GoogleGenAI } from "@google/genai";
-import { Product } from "../models/Product";
+import Groq from 'groq-sdk';
+import { Product } from '../models/Product';
 
 class AiService {
-  private ai: GoogleGenAI | null = null;
-
-  constructor() {
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    console.log("🧠 [AI] Initializing AI Service...");
-
-    if (apiKey) {
-      console.log("✅ [AI] GEMINI_API_KEY detected");
-      console.log("🔑 [AI] Key starts with:", apiKey.substring(0, 6));
-
-      this.ai = new GoogleGenAI({ apiKey });
-      console.log("🚀 [AI] Gemini initialized successfully");
-    } else {
-      console.log("❌ [AI] No GEMINI_API_KEY provided");
+  private getClient(): Groq {
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey || apiKey === 'your_groq_api_key_here') {
+      throw new Error('GROQ_API_KEY not configured');
     }
+    return new Groq({ apiKey });
   }
 
   async getRecommendation(userQuery: string): Promise<string> {
-    console.log("📥 [AI] Incoming user query:", userQuery);
-
-    if (!this.ai) {
-      console.log("⛔ [AI] AI not initialized");
-      return "AI is currently unavailable.";
-    }
-
     try {
-      console.time("⏳ GeminiResponse");
-
+      const client = this.getClient();
       const lowerQuery = userQuery.toLowerCase();
-      let productContext = "";
-
-      console.log("🔎 [AI] Checking for recommendation intent...");
+      let productContext = '';
 
       if (
-        lowerQuery.includes("recommend") ||
-        lowerQuery.includes("suggest") ||
-        lowerQuery.includes("best") ||
-        lowerQuery.includes("buy")
+        lowerQuery.includes('recommend') ||
+        lowerQuery.includes('suggest') ||
+        lowerQuery.includes('best') ||
+        lowerQuery.includes('buy') ||
+        lowerQuery.includes('show') ||
+        lowerQuery.includes('find')
       ) {
-        console.log("🛍️ [AI] Recommendation intent detected. Fetching products...");
-
         const products = await Product.find({ isActive: true })
-          .select("name price")
-          .limit(5);
-
-        console.log("📦 [AI] Products fetched:", products);
-
-        productContext = `
-Available products (sample):
-${JSON.stringify(products)}
-`;
+          .select('name price category')
+          .limit(8);
+        if (products.length > 0) {
+          productContext = `\nAvailable products:\n${products.map(p => `- ${p.name} (₹${p.price})`).join('\n')}\n`;
+        }
       }
 
-      const systemInstruction = `
-You are an AI assistant for 'Impulse', a modern luxury e-commerce brand.
-Currency: INR (₹).
-Be concise and professional.
-
-${productContext}
-`;
-
-      console.log("🤖 [AI] Using model: gemini-1.5-flash-latest");
-      console.log("📡 [AI] Sending request to Gemini...");
-
-      const response = await this.ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: userQuery,
-        config: {
-          systemInstruction,
-        },
+      const completion = await client.chat.completions.create({
+        model: 'qwen/qwen3.8-27b',
+        messages: [
+          {
+            role: 'system',
+            content: `You are a helpful shopping assistant for Impulse, a premium Indian e-commerce store. Be concise (2-3 sentences max), friendly, and helpful. All prices are in INR (₹).${productContext}`,
+          },
+          { role: 'user', content: userQuery },
+        ],
+        max_tokens: 200,
+        temperature: 0.7,
       });
 
-      console.timeEnd("⏳ GeminiResponse");
-
-      console.log("✅ [AI] Raw Gemini response:", response);
-      console.log("📝 [AI] Extracted text:", response?.text);
-
-      return response?.text || "No response generated.";
+      return completion.choices[0]?.message?.content || 'Sorry, I could not generate a response.';
     } catch (error: any) {
-      console.timeEnd("⏳ GeminiResponse");
-
-      console.error("🚨 FULL GEMINI ERROR:");
-      console.error(error);
-      console.error("Error message:", error?.message);
-      console.error("Error stack:", error?.stack);
-
-      return "AI Service temporarily unavailable.";
+      console.error('[AI] Groq error:', error?.message);
+      return 'AI service is temporarily unavailable. Please try again.';
     }
   }
 }

@@ -7,22 +7,16 @@ import jwt from 'jsonwebtoken';
 // @desc    Auth user & get token
 // @route   POST /api/auth/login
 // @access  Public
-const loginUser = asyncHandler(async (req: any, res: any) => {
-  const { email, password } = req.body;
+const loginUser = asyncHandler(async (req: Request, res: Response) => {
+  const { email, password } = req.body as { email: string; password: string };
 
-  if (process.env.NODE_ENV === 'development') console.log(`[Auth] Login attempt for: ${email}`);
-
-  // Find user and explicitly select password
   const user = await User.findOne({ email }).select('+password');
 
   if (user && (await user.matchPassword(password))) {
-    generateToken(res, user._id.toString());
+    const { accessToken } = generateToken(res, user._id.toString());
 
-    // Update last login
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
-
-    if (process.env.NODE_ENV === 'development') console.log(`[Auth] Login successful: ${email}`);
 
     res.json({
       _id: user._id,
@@ -30,9 +24,9 @@ const loginUser = asyncHandler(async (req: any, res: any) => {
       email: user.email,
       role: user.role,
       avatar: user.avatar,
+      accessToken,
     });
   } else {
-    if (process.env.NODE_ENV === 'development') console.log(`[Auth] Login failed: Invalid credentials for ${email}`);
     res.status(401);
     throw new Error('Invalid email or password');
   }
@@ -41,8 +35,8 @@ const loginUser = asyncHandler(async (req: any, res: any) => {
 // @desc    Register a new user
 // @route   POST /api/auth/register
 // @access  Public
-const registerUser = asyncHandler(async (req: any, res: any) => {
-  const { name, email, password } = req.body;
+const registerUser = asyncHandler(async (req: Request, res: Response) => {
+  const { name, email, password } = req.body as { name: string; email: string; password: string };
 
   const userExists = await User.findOne({ email });
 
@@ -51,21 +45,17 @@ const registerUser = asyncHandler(async (req: any, res: any) => {
     throw new Error('User already exists');
   }
 
-  const user = await User.create({
-    name,
-    email,
-    password,
-  });
+  const user = await User.create({ name, email, password });
 
   if (user) {
-    if (process.env.NODE_ENV === 'development') console.log(`[Auth] New user registered: ${email}`);
-    generateToken(res, user._id.toString());
+    const { accessToken } = generateToken(res, user._id.toString());
 
     res.status(201).json({
       _id: user._id,
       name: user.name,
       email: user.email,
       role: user.role,
+      accessToken,
     });
   } else {
     res.status(400);
@@ -76,45 +66,32 @@ const registerUser = asyncHandler(async (req: any, res: any) => {
 // @desc    Logout user / clear cookies
 // @route   POST /api/auth/logout
 // @access  Private
-const logoutUser = asyncHandler(async (req: any, res: any) => {
-  res.cookie('jwt', '', {
-    httpOnly: true,
-    expires: new Date(0),
-  });
-  res.cookie('refresh_token', '', {
-    httpOnly: true,
-    expires: new Date(0),
-  });
-  
-  if (process.env.NODE_ENV === 'development') console.log(`[Auth] User logged out`);
+const logoutUser = asyncHandler(async (req: Request, res: Response) => {
+  res.cookie('jwt', '', { httpOnly: true, expires: new Date(0) });
+  res.cookie('refresh_token', '', { httpOnly: true, expires: new Date(0) });
   res.status(200).json({ message: 'Logged out successfully' });
 });
 
 // @desc    Refresh access token
 // @route   POST /api/auth/refresh
 // @access  Public
-const refreshToken = asyncHandler(async (req: any, res: any) => {
-    const refreshToken = req.cookies.refresh_token;
+const refreshToken = asyncHandler(async (req: Request, res: Response) => {
+  const token = req.cookies.refresh_token || (req.body as { refreshToken?: string }).refreshToken;
 
-    if (!refreshToken) {
-        res.status(401);
-        throw new Error('Not authorized, no refresh token');
-    }
+  if (!token) {
+    res.status(401);
+    throw new Error('Not authorized, no refresh token');
+  }
 
-    try {
-        const refreshSecret = process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_123';
-        const decoded: any = jwt.verify(refreshToken, refreshSecret);
-
-        // Issue new tokens (Rotation)
-        generateToken(res, decoded.userId);
-        
-        if (process.env.NODE_ENV === 'development') console.log(`[Auth] Token refreshed for User ID: ${decoded.userId}`);
-
-        res.status(200).json({ message: 'Token refreshed' });
-    } catch (error) {
-        res.status(401);
-        throw new Error('Not authorized, token failed');
-    }
+  try {
+    const refreshSecret = process.env.JWT_REFRESH_SECRET || 'dev_refresh_secret_123';
+    const decoded = jwt.verify(token, refreshSecret) as { userId: string };
+    const { accessToken, refreshToken: newRefreshToken } = generateToken(res, decoded.userId);
+    res.status(200).json({ message: 'Token refreshed', accessToken, refreshToken: newRefreshToken });
+  } catch {
+    res.status(401);
+    throw new Error('Not authorized, token failed');
+  }
 });
 
 export { loginUser, registerUser, logoutUser, refreshToken };

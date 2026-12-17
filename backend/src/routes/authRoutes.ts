@@ -1,11 +1,21 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { loginUser, registerUser, logoutUser, refreshToken } from '../controllers/authController';
-import { protect } from '../middleware/authMiddleware';
+import validate from '../middleware/validate';
+import { loginSchema, registerSchema } from '../validators/schemas';
 
 const router = express.Router();
 
-router.post('/register', registerUser);
-router.post('/login', loginUser);
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { message: 'Too many attempts, please try again after 15 minutes' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+router.post('/register', authLimiter, validate(registerSchema), registerUser);
+router.post('/login', authLimiter, validate(loginSchema), loginUser);
 router.post('/logout', logoutUser);
 router.post('/refresh', refreshToken);
 

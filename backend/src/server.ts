@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import dns from 'node:dns';
 import redis from './config/redis';
+import logger from './utils/logger';
 
 // Load environment variables
 dotenv.config();
@@ -27,33 +28,29 @@ const startServer = async () => {
       socketTimeoutMS: 45000,
     });
 
-    console.log(`✅ [MongoDB] Connected to ${mongoose.connection.host}`);
+    logger.info(`[MongoDB] Connected to ${mongoose.connection.host}`);
 
     const server = app.listen(PORT, () => {
-      console.log(`🚀 [Server] Running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+      logger.info(`[Server] Running in ${process.env.NODE_ENV} mode on port ${PORT}`);
     });
 
-    // Graceful shutdown handler
     const shutdown = async (signal: string) => {
-      console.log(`\n⚠️ ${signal} received. Closing connections...`);
+      logger.warn(`${signal} received. Closing connections...`);
 
-      server.close(() => {
-        console.log("HTTP Server closed.");
-      });
+      server.close(() => logger.info('HTTP Server closed.'));
 
       try {
         await mongoose.connection.close(false);
-        console.log("MongoDB connection closed.");
+        logger.info('MongoDB connection closed.');
 
-        // Safe Redis shutdown (TypeScript-safe)
-        if (redis && typeof (redis as any).quit === 'function') {
-          await (redis as any).quit();
-          console.log("Redis connection closed.");
+        if (typeof redis.quit === 'function') {
+          await redis.quit();
+          logger.info('Redis connection closed.');
         }
 
         process.exit(0);
       } catch (err) {
-        console.error("❌ Error during shutdown:", err);
+        logger.error('Error during shutdown', { err });
         process.exit(1);
       }
     };
@@ -62,13 +59,11 @@ const startServer = async () => {
     process.on('SIGINT', () => shutdown('SIGINT'));
 
     mongoose.connection.on('disconnected', () => {
-      console.warn('⚠️ [MongoDB] Disconnected!');
+      logger.warn('[MongoDB] Disconnected!');
     });
 
   } catch (error: any) {
-    console.error("❌ MongoDB connection failed!");
-    console.error("Error name:", error.name);
-    console.error("Error message:", error.message);
+    logger.error('MongoDB connection failed', { name: error.name, message: error.message });
     process.exit(1);
   }
 };

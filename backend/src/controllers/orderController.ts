@@ -1,4 +1,4 @@
-import { Request as ExpressRequest, Response as ExpressResponse } from 'express';
+import { Request, Response } from 'express';
 import asyncHandler from '../middleware/asyncHandler';
 import orderService from '../services/orderService';
 import { Order } from '../models/Order';
@@ -25,9 +25,9 @@ const cleanOrder = (order: any) => {
 // @desc    Create new order
 // @route   POST /api/orders
 // @access  Private
-const addOrderItems = asyncHandler(async (req: any, res: any) => {
+const addOrderItems = asyncHandler(async (req: Request, res: Response) => {
   const order = await orderService.createOrder({
-    userId: req.user._id,
+    userId: req.user!._id,
     ...req.body
   });
 
@@ -37,7 +37,7 @@ const addOrderItems = asyncHandler(async (req: any, res: any) => {
 // @desc    Get order by ID
 // @route   GET /api/orders/:id
 // @access  Private
-const getOrderById = asyncHandler(async (req: any, res: any) => {
+const getOrderById = asyncHandler(async (req: Request, res: Response) => {
   const order = await Order.findById(req.params.id).populate('user', 'name email');
 
   if (!order) {
@@ -59,8 +59,8 @@ const getOrderById = asyncHandler(async (req: any, res: any) => {
 // @desc    Update order status
 // @route   PUT /api/orders/:id/status
 // @access  Private/Admin
-const updateOrderStatus = asyncHandler(async (req: any, res: any) => {
-  const { status } = req.body;
+const updateOrderStatus = asyncHandler(async (req: Request, res: Response) => {
+  const { status } = req.body as { status: string };
   const order = await Order.findById(req.params.id);
 
   if (!order) {
@@ -68,7 +68,7 @@ const updateOrderStatus = asyncHandler(async (req: any, res: any) => {
     throw new Error('Order not found');
   }
 
-  order.status = status;
+  order.status = status as 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
 
   if (status === 'DELIVERED') {
     order.deliveredAt = new Date();
@@ -81,8 +81,8 @@ const updateOrderStatus = asyncHandler(async (req: any, res: any) => {
 // @desc    Get logged in user orders
 // @route   GET /api/orders/myorders
 // @access  Private
-const getMyOrders = asyncHandler(async (req: any, res: any) => {
-  const orders = await Order.find({ user: req.user._id })
+const getMyOrders = asyncHandler(async (req: Request, res: Response) => {
+  const orders = await Order.find({ user: req.user!._id })
     .sort({ createdAt: -1 });
 
   const cleanedOrders = orders.map(cleanOrder);
@@ -93,7 +93,7 @@ const getMyOrders = asyncHandler(async (req: any, res: any) => {
 // @desc    Get all orders (Admin)
 // @route   GET /api/orders
 // @access  Private/Admin
-const getOrders = asyncHandler(async (req: any, res: any) => {
+const getOrders = asyncHandler(async (req: Request, res: Response) => {
   const pageSize = 20;
   const page = Number(req.query.pageNumber) || 1;
 
@@ -117,7 +117,7 @@ const getOrders = asyncHandler(async (req: any, res: any) => {
 // @desc    Cancel Order
 // @route   PUT /api/orders/:id/cancel
 // @access  Private
-const cancelOrder = asyncHandler(async (req: any, res: any) => {
+const cancelOrder = asyncHandler(async (req: Request, res: Response) => {
   const order = await Order.findById(req.params.id);
 
   if (!order) {

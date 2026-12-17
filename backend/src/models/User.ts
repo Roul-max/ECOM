@@ -35,10 +35,6 @@ const UserSchema: Schema = new Schema({
 
 UserSchema.pre('save', async function() {
   if (!this.isModified('password')) return;
-  
-  if (process.env.NODE_ENV === 'development')
-    console.log(`[User] Hashing password for ${this.email}`);
-  
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password as string, salt);
 });

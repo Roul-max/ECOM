@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express, {
   Request as ExpressRequest,
   Response as ExpressResponse,
@@ -21,6 +22,7 @@ import orderRoutes from "./routes/orderRoutes";
 import paymentRoutes from "./routes/paymentRoutes";
 import adminRoutes from "./routes/adminRoutes";
 import aiRoutes from "./routes/aiRoutes";
+import configRoutes from "./routes/configRoutes";
 
 const app = express();
 
@@ -28,11 +30,22 @@ const app = express();
 app.set("trust proxy", 1);
 
 /* =======================================================
-   ✅ CORS (Hardcoded to avoid env mismatch)
+   ✅ CORS
 ======================================================= */
+const allowedOrigins = [
+  process.env.FRONTEND_URL || "http://localhost:5173",
+  "http://localhost:5173",
+];
+
 app.use(
   cors({
-    origin: "https://impulseind.vercel.app",
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS blocked: ${origin}`));
+      }
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: [
@@ -43,7 +56,13 @@ app.use(
   })
 );
 
-app.options("*", cors());
+app.options("*", cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
+    else callback(new Error(`CORS blocked: ${origin}`));
+  },
+  credentials: true,
+}));
 
 /* =======================================================
    ✅ Security
@@ -82,7 +101,7 @@ const limiter = rateLimit({
   skip: (req) => req.path === "/health",
 });
 
-// app.use("/api", limiter as any);
+app.use("/api", limiter as any);
 
 /* =======================================================
    ✅ Body Parsing
@@ -114,6 +133,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/ai", aiRoutes);
+app.use("/api/config", configRoutes);
 
 /* =======================================================
    ✅ Error Handling

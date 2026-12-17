@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import asyncHandler from '../middleware/asyncHandler';
 import { Product } from '../models/Product';
+import { Review } from '../models/Review';
+import { User } from '../models/User';
 import redis from '../config/redis';
 import mongoose from 'mongoose';
 
@@ -66,8 +68,17 @@ const getProducts = asyncHandler(async (req: Request, res: Response) => {
     isActive: true,
   };
 
-  if (req.query.category && mongoose.isValidObjectId(req.query.category as string)) {
-    filterConfig.category = req.query.category;
+  if (req.query.category) {
+    const cat = req.query.category as string;
+    if (mongoose.isValidObjectId(cat)) {
+      filterConfig.category = cat;
+    } else {
+      // category passed as name (e.g. "Mobiles") — resolve to ObjectId via populate
+      const { Category } = await import('../models/Category');
+      const found = await Category.findOne({ name: { $regex: `^${cat}$`, $options: 'i' } }).lean();
+      if (found) filterConfig.category = found._id;
+      else filterConfig.category = null; // no match → return empty
+    }
   }
 
   if (req.query.minPrice || req.query.maxPrice) {
@@ -160,7 +171,7 @@ const getProductById = asyncHandler(async (req: Request, res: Response) => {
 // @desc    Create a product
 // @route   POST /api/products
 // @access  Private/Admin
-const createProduct = asyncHandler(async (req: any, res: Response) => {
+const createProduct = asyncHandler(async (req: Request, res: Response) => {
   const product = new Product({
     ...req.body,
     user: req.user?._id,
@@ -210,10 +221,73 @@ const deleteProduct = asyncHandler(async (req: Request, res: Response) => {
   res.json({ message: 'Product removed' });
 });
 
+// @desc    Get reviews for a product
+// @route   GET /api/products/:id/reviews
+// @access  Public
+const getProductReviews = asyncHandler(async (req: Request, res: Response) => {
+  const reviews = await Review.find({ product: req.params.id })
+    .populate('user', 'name')
+    .sort({ createdAt: -1 })
+    .lean();
+  res.json(reviews);
+});
+
+// @desc    Submit a review for a product
+// @route   POST /api/products/:id/reviews
+// @access  Private
+const createProductReview = asyncHandler(async (req: Request, res: Response) => {
+  const { rating, comment } = req.body as { rating: number; comment: string };
+  const product = await Product.findById(req.params.id);
+  if (!product) { res.status(404); throw new Error('Product not found'); }
+
+  const existing = await Review.findOne({ user: req.user!._id, product: req.params.id });
+  if (existing) { res.status(400); throw new Error('You have already reviewed this product'); }
+
+  const review = await Review.create({
+    user: req.user!._id,
+    product: req.params.id,
+    rating: Number(rating),
+    comment,
+    isVerifiedPurchase: false,
+  });
+
+  // Recalculate averageRating
+  const allReviews = await Review.find({ product: req.params.id });
+  product.averageRating = allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
+  product.totalReviews = allReviews.length;
+  await product.save();
+  await redis.del(`product_${req.params.id}`);
+
+  const populated = await review.populate('user', 'name');
+  res.status(201).json(populated);
+});
+
+// @desc    Get similar products (same category, exclude self)
+// @route   GET /api/products/:id/similar
+// @access  Public
+const getSimilarProducts = asyncHandler(async (req: Request, res: Response) => {
+  const product = await Product.findById(req.params.id).lean();
+  if (!product) { res.status(404); throw new Error('Product not found'); }
+
+  const similar = await Product.find({
+    category: product.category,
+    _id: { $ne: product._id },
+    isActive: true,
+  })
+    .limit(4)
+    .populate('category', 'name slug')
+    .lean();
+
+  res.json(similar.map(convertDecimalFields));
+});
+
 export {
   getProducts,
   getProductById,
   createProduct,
   updateProduct,
   deleteProduct,
+  getProductReviews,
+  createProductReview,
+  getSimilarProducts,
 };
