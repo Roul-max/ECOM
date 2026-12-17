@@ -9,7 +9,7 @@ import crypto from 'crypto';
 // @desc    Create Razorpay Order
 // @route   POST /api/payments/create-order
 // @access  Private
-const createPaymentOrder = asyncHandler(async (req: any, res: any) => {
+const createPaymentOrder = asyncHandler(async (req: Request, res: Response) => {
   const { orderId } = req.body;
   const order = await Order.findById(orderId);
 
@@ -71,7 +71,7 @@ const createPaymentOrder = asyncHandler(async (req: any, res: any) => {
 // @desc    Verify Payment Signature (Frontend Call)
 // @route   POST /api/payments/verify
 // @access  Private
-const verifyPayment = asyncHandler(async (req: any, res: any) => {
+const verifyPayment = asyncHandler(async (req: Request, res: Response) => {
   const { razorpay_order_id, razorpay_payment_id, razorpay_signature, orderId } = req.body;
 
   // Test mode — auto-verify
@@ -127,7 +127,7 @@ const verifyPayment = asyncHandler(async (req: any, res: any) => {
 // @desc    Handle Razorpay Webhook
 // @route   POST /api/payments/webhook
 // @access  Public (Signature Verified)
-const webhook = asyncHandler(async (req: any, res: any) => {
+const webhook = asyncHandler(async (req: Request, res: Response) => {
     const signature = req.headers['x-razorpay-signature'] as string;
     const body = JSON.stringify(req.body);
 

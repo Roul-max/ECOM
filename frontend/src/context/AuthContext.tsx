@@ -62,7 +62,7 @@ export const AuthProvider = ({ children }: { children?: ReactNode }) => {
   };
 
   const logout = async () => {
-    try { await ApiService.logout(); } catch (e) { console.error(e); }
+    try { await ApiService.logout(); } catch { /* silent */ }
     setUser(null);
     localStorage.removeItem('userInfo');
     localStorage.removeItem('token');

@@ -9,6 +9,7 @@ import { CompareProvider } from './context/CompareContext';
 import { Loader } from './components/Loader';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ScrollToTop } from "./components/ScrollToTop";
+import { WakeUpBanner } from './components/WakeUpBanner';
 
 
 
@@ -83,6 +84,7 @@ const App = () => {
                 <ScrollToTop />
                 <ThemeProvider>
                     <ToastProvider>
+                        <WakeUpBanner />
                         <AuthProvider>
                             <CompareProvider>
                                 <CartProvider>
