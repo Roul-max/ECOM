@@ -13,7 +13,7 @@ A production-grade e-commerce platform built with the MERN stack and TypeScript.
 | Admin | admin@impulse.com | Admin@123 |
 | User  | reviewer1@impulse.com | Admin@123 |
 
-Credentials are pre-filled on the login page.
+Credentials are pre-filled on the login page
 
 ---
 
