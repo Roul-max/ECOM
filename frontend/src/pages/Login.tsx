@@ -9,8 +9,8 @@ import { cn } from '../../utils/cn';
 
 export const Login = () => {
   const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
-  const [identifier, setIdentifier] = useState('demo@luxemarket.com');
-  const [password, setPassword] = useState('password123');
+  const [identifier, setIdentifier] = useState('admin@impulse.com');
+  const [password, setPassword] = useState('Admin@123');
   const [showPassword, setShowPassword] = useState(false);
   const [touched, setTouched] = useState(false);
   const { login, isLoading } = useAuth();

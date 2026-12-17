@@ -54,12 +54,14 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
             <img
               src={displayImage}
               alt={product.name}
+              onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop'; }}
               className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 group-hover:opacity-0"
               loading="lazy"
             />
             <img
               src={hoverImage}
               alt={product.name}
+              onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&auto=format&fit=crop'; }}
               className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100 scale-105"
               loading="lazy"
             />
