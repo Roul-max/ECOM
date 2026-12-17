@@ -1,85 +1,101 @@
-# Impulse — Full-Stack E-Commerce Platform
+# Impulse
 
-> A production-grade e-commerce application built with the MERN stack and TypeScript.
+A production-grade e-commerce platform built with the MERN stack and TypeScript. Covers the full commerce lifecycle — auth, catalogue, cart, checkout, payments, and admin — with an emphasis on correctness, security, and observability.
 
-🔗 **Live Demo → [impulseecom.vercel.app](https://impulseecom.vercel.app)**
+**Live → [impulseecom.vercel.app](https://impulseecom.vercel.app)**
 
 ---
 
-## 🚀 Demo Login
+## Demo Credentials
 
 | Role  | Email | Password |
 |-------|-------|----------|
 | Admin | admin@impulse.com | Admin@123 |
 | User  | reviewer1@impulse.com | Admin@123 |
 
-> Credentials are pre-filled on the login page — just click **Continue to Shopping**.
+Credentials are pre-filled on the login page.
 
 ---
 
-## 📸 Screenshots
+## Architecture
 
-> Admin Dashboard
-![Admin Dashboard](https://impulseecom.vercel.app/og-dashboard.png)
+```
+client (Vercel)  ──►  REST API (Render)  ──►  MongoDB Atlas
+                            │
+                            ├──► Redis (Upstash)   — query cache
+                            ├──► Razorpay          — payments
+                            └──► Gemini            — AI assistant
+```
 
-> Product Catalogue
-![Product Catalogue](https://impulseecom.vercel.app/og-catalogue.png)
+**Frontend** — React 18, TypeScript, Vite, Tailwind CSS, React Router v6 (lazy-loaded), Axios with interceptor-based token refresh, Context API (Auth, Cart, Compare, Toast, Theme).
 
-> Cart & Checkout
-![Cart](https://impulseecom.vercel.app/og-cart.png)
-
----
-
-## ⚙️ Tech Stack
-
-| Layer | Stack |
-|-------|-------|
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS |
-| Backend | Node.js, Express, TypeScript |
-| Database | MongoDB + Mongoose (Decimal128 for prices) |
-| Cache | Redis (ioredis) — 60s TTL on product queries |
-| Auth | JWT access + refresh token rotation, HTTP-only cookies |
-| Payments | Razorpay with signature verification |
-| AI | Gemini — AI shopping assistant |
-| Validation | Zod (backend), real-time (frontend) |
-| Logging | Winston structured logs |
-| Security | Helmet, express-rate-limit, express-mongo-sanitize |
-| Testing | Jest + Supertest (unit + integration) |
-| Deployment | Vercel (frontend) · Render (backend) · UptimeRobot (keep-alive) |
+**Backend** — Node.js, Express, TypeScript, Mongoose (Decimal128 for monetary values), ioredis, Winston structured logging, Zod request validation, Helmet + express-rate-limit + express-mongo-sanitize.
 
 ---
 
-## ✨ Key Features
+## Key Design Decisions
 
-- **JWT auth** — refresh token rotation, HTTP-only cookies, auto token refresh via Axios interceptors
-- **Product catalogue** — category filtering, search, sort, pagination, Redis-cached (60s TTL)
-- **Cart** — stock validation, guest → user sync on login
-- **Orders** — MongoDB transactions for cancel + stock restore
-- **Payments** — Razorpay integration with HMAC signature verification
-- **Reviews** — average rating recalculated on every write
-- **Admin dashboard** — revenue stats, low stock alerts, order status breakdown, product CRUD
-- **AI assistant** — Gemini-powered shopping assistant
-- **Soft deletes** on products
-- **Per-route error boundaries** — one page crash doesn't affect others
-- **Rate limiting** — 10 req / 15 min on auth routes
+**Auth** — JWT access + refresh token rotation stored in HTTP-only cookies. Axios interceptors transparently retry failed requests after a token refresh, so the user never sees a 401.
+
+**Prices** — Stored as `Decimal128` in MongoDB to avoid floating-point drift. Serialised to plain numbers at the API boundary before reaching the client.
+
+**Caching** — Product list and detail queries are cached in Redis with a 60s TTL. Cache is invalidated on product writes. This keeps read latency low without stale data risk.
+
+**Orders** — Cancel + stock restore runs inside a MongoDB session transaction. Either both writes commit or neither does.
+
+**Payments** — Razorpay order creation on the backend; signature verified server-side with HMAC-SHA256 before the order is marked paid. The client never touches the secret key.
+
+**Error handling** — Per-route React error boundaries isolate crashes to a single page. The backend uses a centralised async error handler so no unhandled promise rejections reach Express.
+
+**Rate limiting** — Auth routes are capped at 10 requests / 15 min to slow credential stuffing.
 
 ---
 
-## 🏃 Getting Started
+## Project Structure
+
+```
+Impulse/
+├── backend/
+│   └── src/
+│       ├── controllers/     # Thin route handlers — delegate to services
+│       ├── middleware/       # auth, validate, asyncHandler, errorHandler
+│       ├── models/           # Mongoose schemas with index definitions
+│       ├── routes/           # Express routers — Zod schema attached per route
+│       ├── services/         # Business logic: order, payment, AI assistant
+│       ├── validators/       # Zod schemas (single source of truth for shapes)
+│       ├── tests/
+│       │   ├── unit/         # Token generation, Zod schema contracts
+│       │   └── integration/  # Auth flow via supertest (no mocks)
+│       └── utils/            # Winston logger, token helpers
+└── frontend/
+    └── src/
+        ├── components/       # Shared UI — Button, Skeleton, ErrorBoundary, etc.
+        ├── context/          # Auth, Cart, Compare, Toast, Theme providers
+        ├── pages/            # Route-level components (lazy-loaded)
+        ├── services/         # Typed API service layer (all fetch logic here)
+        └── utils/            # Axios instance, cn, logger
+```
+
+---
+
+## Getting Started
 
 ### Prerequisites
+
 - Node.js 18+, MongoDB, Redis
 
 ### Backend
+
 ```bash
 cd backend
-cp .env.example .env        # fill in your values
+cp .env.example .env
 npm install
-npm run dev                 # :5000
-npm run seed                # seed categories, products, users, reviews
+npm run dev        # :5000
+npm run seed       # seed categories, products, users, reviews
 ```
 
 ### Frontend
+
 ```bash
 cd frontend
 cp .env.local.example .env.local   # set VITE_API_URL
@@ -88,23 +104,24 @@ npm run dev                         # :5173
 ```
 
 ### Tests
+
 ```bash
 cd backend
-npm test                  # unit + integration
-npm run test:coverage     # with coverage report
+npm test                # unit + integration
+npm run test:coverage   # with coverage report
 ```
 
 ---
 
-## 🔑 Environment Variables
+## Environment Variables
 
-See `backend/.env.example` for all keys.
+See `backend/.env.example` for the full list.
 
-| Key | Description |
-|-----|-------------|
+| Variable | Description |
+|----------|-------------|
 | `MONGO_URI` | MongoDB connection string |
-| `JWT_SECRET` | Access token secret |
-| `JWT_REFRESH_SECRET` | Refresh token secret |
+| `JWT_SECRET` | Access token signing secret |
+| `JWT_REFRESH_SECRET` | Refresh token signing secret |
 | `REDIS_URL` | Redis connection URL |
 | `RAZORPAY_KEY_ID` | Razorpay public key |
 | `RAZORPAY_KEY_SECRET` | Razorpay secret key |
@@ -112,27 +129,28 @@ See `backend/.env.example` for all keys.
 
 ---
 
-## 📁 Project Structure
+## API Overview
 
-```
-Impulse/
-├── backend/
-│   └── src/
-│       ├── controllers/     # Route handlers (typed Request/Response)
-│       ├── middleware/      # auth, validate, error, asyncHandler
-│       ├── models/          # Mongoose schemas
-│       ├── routes/          # Express routers with Zod validation
-│       ├── services/        # Business logic (order, payment, AI)
-│       ├── validators/      # Zod schemas
-│       ├── tests/
-│       │   ├── unit/        # generateToken, schemas
-│       │   └── integration/ # auth routes (supertest)
-│       └── utils/           # logger (Winston), generateToken
-└── frontend/
-    └── src/
-        ├── components/      # UI components with per-page ErrorBoundary
-        ├── context/         # Auth, Cart, Compare, Toast, Theme
-        ├── pages/           # Lazy-loaded route pages
-        ├── services/        # API service layer
-        └── utils/           # axios instance, logger, cn
-```
+| Method | Route | Description |
+|--------|-------|-------------|
+| POST | `/api/auth/login` | Login, returns access + refresh tokens |
+| POST | `/api/auth/refresh` | Rotate refresh token |
+| GET | `/api/products` | Paginated catalogue with filter/sort/search |
+| GET | `/api/products/:slug` | Product detail |
+| POST | `/api/orders` | Place order (auth required) |
+| POST | `/api/payments/verify` | Verify Razorpay signature |
+| GET | `/api/admin/stats` | Dashboard stats (admin only) |
+
+Full route definitions are in `backend/src/routes/`.
+
+---
+
+## Deployment
+
+| Service | Purpose |
+|---------|---------|
+| Vercel | Frontend — zero-config, edge CDN |
+| Render | Backend — auto-deploy on push to `main` |
+| MongoDB Atlas | Managed database |
+| Upstash | Serverless Redis |
+| UptimeRobot | Pings `/health` every 5 min to prevent Render cold starts |
