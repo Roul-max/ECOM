@@ -28,7 +28,7 @@ const createPaymentOrder = asyncHandler(async (req: any, res: any) => {
     return res.json({
       id: `test_order_${Date.now()}`,
       currency: 'INR',
-      amount: Math.round(order.totalPrice * 100),
+      amount: Math.round(Number(order.totalPrice) * 100),
       orderId: order._id,
       key: 'test_key',
       testMode: true,
@@ -36,7 +36,7 @@ const createPaymentOrder = asyncHandler(async (req: any, res: any) => {
   }
 
   const options = {
-    amount: Math.round(order.totalPrice * 100), 
+    amount: Math.round(Number(order.totalPrice) * 100),
     currency: 'INR',
     receipt: order._id.toString(),
     payment_capture: 1 
