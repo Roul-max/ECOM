@@ -97,14 +97,16 @@ const getDashboardStats = asyncHandler(async (req: any, res: any) => {
     }
   ]);
 
+  const toNum = (v: any) => (v?.$numberDecimal !== undefined ? parseFloat(v.$numberDecimal) : Number(v ?? 0));
+
   res.json({
     revenue: {
-      total: totalRevenue,
-      history: revenueByMonth
+      total: toNum(totalRevenue),
+      history: revenueByMonth.map((m) => ({ ...m, revenue: toNum(m.revenue) }))
     },
     products: {
-      topSelling: topProducts,
-      lowStock: lowStockProducts
+      topSelling: topProducts.map((p) => ({ ...p, revenueGenerated: toNum(p.revenueGenerated) })),
+      lowStock: lowStockProducts.map((p) => ({ ...p.toObject(), price: toNum((p as any).price) }))
     },
     users: {
       total: totalUsers,
