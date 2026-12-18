@@ -10,12 +10,13 @@ const toNum = (v: any): number => {
 };
 
 const normalizeCartItems = (items: any[]) =>
-  items.map(item => ({
-    ...item,
-    product: item.product
-      ? { ...item.product, price: toNum(item.product.price) }
-      : item.product,
-  }));
+  items.map(item => {
+    const i = typeof item.toObject === 'function' ? item.toObject() : { ...item };
+    const p = i.product && typeof item.product?.toObject === 'function'
+      ? item.product.toObject()
+      : { ...i.product };
+    return { ...i, product: p ? { ...p, price: toNum(p.price) } : p };
+  });
 
 // @desc    Get user cart
 // @route   GET /api/cart
